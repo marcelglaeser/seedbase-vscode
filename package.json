@@ -1,0 +1,257 @@
+{
+  "name": "seedbase",
+  "displayName": "SeedBase",
+  "description": "Browse SeedBase projects, generate synthetic test data and pull SQL seeds directly into your workspace.",
+  "version": "0.2.0",
+  "publisher": "seedbase",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/marcelglaeser/seedbase-vscode"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "seedbase",
+    "test data",
+    "seed",
+    "sql",
+    "fixtures"
+  ],
+  "main": "./dist/extension.js",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "bundle": "esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js",
+    "build": "npm run check && npm run bundle",
+    "vscode:prepublish": "npm run build",
+    "test": "esbuild test/auth.test.ts --bundle --platform=node --format=cjs --outfile=.test-out/auth.test.cjs && node --test .test-out/auth.test.cjs"
+  },
+  "dependencies": {
+    "@seedbase/client": "^0.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.5.0"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "seedbase",
+          "title": "SeedBase",
+          "icon": "media/seedbase.svg"
+        }
+      ]
+    },
+    "views": {
+      "seedbase": [
+        {
+          "id": "seedbaseProjects",
+          "name": "Projects"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "seedbaseProjects",
+        "contents": "Sign in to SeedBase to browse your projects and generations.\n[Login to SeedBase](command:seedbase.login)",
+        "when": "!seedbase.loggedIn"
+      }
+    ],
+    "commands": [
+      {
+        "command": "seedbase.login",
+        "title": "Login",
+        "category": "SeedBase"
+      },
+      {
+        "command": "seedbase.logout",
+        "title": "Logout",
+        "category": "SeedBase"
+      },
+      {
+        "command": "seedbase.refresh",
+        "title": "Refresh",
+        "category": "SeedBase",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "seedbase.generate",
+        "title": "Generate Data",
+        "category": "SeedBase",
+        "icon": "$(play)"
+      },
+      {
+        "command": "seedbase.pullSql",
+        "title": "Pull Data into Workspace",
+        "category": "SeedBase",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "seedbase.runInDatabase",
+        "title": "Load into Database…",
+        "category": "SeedBase",
+        "icon": "$(database)"
+      },
+      {
+        "command": "seedbase.setDbConnection",
+        "title": "Set Database Connection…",
+        "category": "SeedBase"
+      },
+      {
+        "command": "seedbase.resetAndReseed",
+        "title": "Reset & Reseed Database",
+        "category": "SeedBase",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "seedbase.previewData",
+        "title": "Preview Data",
+        "category": "SeedBase",
+        "icon": "$(table)"
+      },
+      {
+        "command": "seedbase.createProjectFromSchema",
+        "title": "Create SeedBase Project from Schema…",
+        "category": "SeedBase",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "seedbase.syncSchema",
+        "title": "Push Schema Changes to SeedBase…",
+        "category": "SeedBase",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "seedbase.seedForTests",
+        "title": "Seed Test Data (generate + load)",
+        "category": "SeedBase",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "seedbase.openInBrowser",
+        "title": "Open in Browser",
+        "category": "SeedBase",
+        "icon": "$(globe)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "seedbase.refresh",
+          "when": "view == seedbaseProjects",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "seedbase.generate",
+          "when": "view == seedbaseProjects && viewItem == project",
+          "group": "inline"
+        },
+        {
+          "command": "seedbase.generate",
+          "when": "view == seedbaseProjects && viewItem == project",
+          "group": "seedbase@1"
+        },
+        {
+          "command": "seedbase.syncSchema",
+          "when": "view == seedbaseProjects && viewItem == project",
+          "group": "seedbase@2"
+        },
+        {
+          "command": "seedbase.openInBrowser",
+          "when": "view == seedbaseProjects && viewItem == project",
+          "group": "seedbase@3"
+        },
+        {
+          "command": "seedbase.pullSql",
+          "when": "view == seedbaseProjects && viewItem == generation",
+          "group": "inline"
+        },
+        {
+          "command": "seedbase.pullSql",
+          "when": "view == seedbaseProjects && viewItem == generation",
+          "group": "seedbase@1"
+        },
+        {
+          "command": "seedbase.runInDatabase",
+          "when": "view == seedbaseProjects && viewItem == generation",
+          "group": "inline"
+        },
+        {
+          "command": "seedbase.runInDatabase",
+          "when": "view == seedbaseProjects && viewItem == generation",
+          "group": "seedbase@2"
+        },
+        {
+          "command": "seedbase.resetAndReseed",
+          "when": "view == seedbaseProjects && viewItem == generation",
+          "group": "seedbase@3"
+        },
+        {
+          "command": "seedbase.previewData",
+          "when": "view == seedbaseProjects && viewItem == generation",
+          "group": "seedbase@4"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "seedbase.createProjectFromSchema",
+          "when": "seedbase.loggedIn && resourceExtname =~ /\\.(sql|prisma|py)$/",
+          "group": "seedbase@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "seedbase.pullSql",
+          "when": "false"
+        },
+        {
+          "command": "seedbase.runInDatabase",
+          "when": "false"
+        },
+        {
+          "command": "seedbase.resetAndReseed",
+          "when": "false"
+        },
+        {
+          "command": "seedbase.previewData",
+          "when": "false"
+        },
+        {
+          "command": "seedbase.syncSchema",
+          "when": "false"
+        },
+        {
+          "command": "seedbase.setDbConnection",
+          "when": "seedbase.loggedIn"
+        },
+        {
+          "command": "seedbase.createProjectFromSchema",
+          "when": "seedbase.loggedIn"
+        },
+        {
+          "command": "seedbase.seedForTests",
+          "when": "seedbase.loggedIn"
+        },
+        {
+          "command": "seedbase.openInBrowser",
+          "when": "false"
+        },
+        {
+          "command": "seedbase.refresh",
+          "when": "seedbase.loggedIn"
+        }
+      ]
+    }
+  }
+}
