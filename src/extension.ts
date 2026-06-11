@@ -190,9 +190,22 @@ async function pickSchemaFile(): Promise<vscode.Uri | undefined> {
 export function activate(context: vscode.ExtensionContext): void {
   let loggedIn = false;
 
+  const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
+  context.subscriptions.push(statusBar);
+
   async function setLoggedIn(value: boolean): Promise<void> {
     loggedIn = value;
     await vscode.commands.executeCommand("setContext", "seedbase.loggedIn", value);
+    if (value) {
+      statusBar.text = "$(beaker) SeedBase";
+      statusBar.tooltip = "SeedBase — show your projects";
+      statusBar.command = "seedbaseProjects.focus";
+    } else {
+      statusBar.text = "$(sign-in) SeedBase";
+      statusBar.tooltip = "Sign in to SeedBase";
+      statusBar.command = "seedbase.login";
+    }
+    statusBar.show();
   }
 
   async function getClient(): Promise<SeedbaseClient | null> {

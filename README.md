@@ -13,10 +13,16 @@ Browse your [SeedBase](https://seedba.se) projects, kick off data generations an
 - **Create Project / Push Schema**: turn a workspace schema file (`.sql`, `.prisma`, Django `models.py`) into a new SeedBase project, or push schema changes to an existing project from the tree.
 - **Seed Test Data**: generate and load fresh data into your database in one command — handy before a test run.
 - **Open in Browser**: jump to the project's schema page on seedba.se.
+- **Status bar entry**: a **SeedBase** item in the status bar opens your projects when signed in, or starts the login when you're not.
+
+## Installation
+
+- **Cursor, VSCodium, Gitpod, Windsurf** and other Open VSX editors: search **"SeedBase"** in the Extensions panel, or run `cursor --install-extension seedbase.seedbase`. Also available at [open-vsx.org/extension/seedbase/seedbase](https://open-vsx.org/extension/seedbase/seedbase).
+- **Plain VS Code** (Microsoft build): download the `.vsix` from [seedba.se/seedbase-vscode.vsix](https://seedba.se/seedbase-vscode.vsix), then *Extensions panel → ⋯ → Install from VSIX…* (or `code --install-extension seedbase-vscode.vsix`).
 
 ## Getting started
 
-1. Install the extension and open the SeedBase view in the Activity Bar.
+1. Open the SeedBase view in the Activity Bar (or click **SeedBase** in the status bar).
 2. Click **Login to SeedBase** (or run `SeedBase: Login` from the Command Palette).
 3. Your browser opens with a one-time authorization code. Confirm it while the extension waits.
 4. Once authorized, the access token is stored securely in VS Code's Secret Storage (backed by your OS keychain) — never in settings or plaintext files.

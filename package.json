@@ -2,7 +2,7 @@
   "name": "seedbase",
   "displayName": "SeedBase",
   "description": "Browse SeedBase projects, generate synthetic test data and pull SQL seeds directly into your workspace.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": "seedbase",
   "license": "MIT",
   "icon": "icon.png",
