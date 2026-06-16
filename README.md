@@ -2,6 +2,12 @@
 
 Browse your [SeedBase](https://seedba.se) projects, kick off data generations and pull SQL seed files straight into your workspace — without leaving the editor.
 
+## Getting started
+
+Create a **free** account at [seedba.se/register](https://seedba.se/register) — no credit card required. Then run **SeedBase: Login** from the Command Palette (or click *Login* in the SeedBase view) to authorize in your browser. The free tier is enough to generate full, foreign-key-consistent datasets for your schema.
+
+More about the extension: [seedba.se/vscode](https://seedba.se/vscode).
+
 ## Features
 
 - **SeedBase view** in the Activity Bar: all your projects with their generations (status and date) at a glance.
@@ -9,7 +15,7 @@ Browse your [SeedBase](https://seedba.se) projects, kick off data generations an
 - **Pull SQL into Workspace**: download a generation as SQL, save it as `seedbase-<id>.sql` in your workspace root (or via save dialog) and open it in the editor.
 - **Load into Database / Reset & Reseed**: run a generation straight into your local database. **Reset & Reseed** truncates the project's tables first and reloads fresh data in one step (confirmation required).
 - **Workspace DB auto-detect**: the connection string is suggested automatically from `.env` / `.env.local` (`DATABASE_URL`), `docker-compose.yml` (postgres/mysql service) or `prisma/schema.prisma` — you only confirm or edit it.
-- **Preview Data**: open a generation as a read-only table (first 100 rows) in an editor tab — no leaving the editor.
+- **Preview Data**: open a generation as a read-only table in an editor tab (row limit configurable via `seedbase.previewRows`, default 100) — no leaving the editor.
 - **Create Project / Push Schema**: turn a workspace schema file (`.sql`, `.prisma`, Django `models.py`) into a new SeedBase project, or push schema changes to an existing project from the tree.
 - **Seed Test Data**: generate and load fresh data into your database in one command — handy before a test run.
 - **Open in Browser**: jump to the project's schema page on seedba.se.

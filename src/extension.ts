@@ -627,7 +627,10 @@ export function activate(context: vscode.ExtensionContext): void {
           vscode.ViewColumn.Active,
           { enableScripts: false },
         );
-        panel.webview.html = renderPreviewHtml(rows.slice(0, 100), label, rows.length);
+        const previewLimit = vscode.workspace
+          .getConfiguration("seedbase")
+          .get<number>("previewRows", 100);
+        panel.webview.html = renderPreviewHtml(rows.slice(0, previewLimit), label, rows.length);
       } catch (exc) {
         void vscode.window.showErrorMessage(`SeedBase preview failed: ${errorMessage(exc)}`);
       }

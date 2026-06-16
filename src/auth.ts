@@ -70,7 +70,7 @@ export async function initiateLogin(
     resp = await fetchImpl(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: "{}",
+      body: JSON.stringify({ client: "vscode" }),
     });
   } catch (exc) {
     throw new AuthError(`Network error: ${exc instanceof Error ? exc.message : exc}`);

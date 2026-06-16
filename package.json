@@ -2,7 +2,7 @@
   "name": "seedbase",
   "displayName": "SeedBase",
   "description": "Browse SeedBase projects, generate synthetic test data and pull SQL seeds directly into your workspace.",
-  "version": "0.2.2",
+  "version": "0.2.4",
   "publisher": "seedbase",
   "license": "MIT",
   "icon": "icon.png",
@@ -42,6 +42,18 @@
     "typescript": "^5.5.0"
   },
   "contributes": {
+    "configuration": {
+      "title": "SeedBase",
+      "properties": {
+        "seedbase.previewRows": {
+          "type": "number",
+          "default": 100,
+          "minimum": 1,
+          "maximum": 5000,
+          "description": "Maximum number of rows shown in the SeedBase data preview."
+        }
+      }
+    },
     "viewsContainers": {
       "activitybar": [
         {
@@ -62,7 +74,7 @@
     "viewsWelcome": [
       {
         "view": "seedbaseProjects",
-        "contents": "Sign in to SeedBase to browse your projects and generations.\n[Login to SeedBase](command:seedbase.login)",
+        "contents": "Sign in to SeedBase to browse your projects and generate test data.\n\nNew here? Create a free account (no credit card) — the free tier generates full, foreign-key-consistent datasets.\n[Create free account](https://seedba.se/register)\n[Login to SeedBase](command:seedbase.login)",
         "when": "!seedbase.loggedIn"
       }
     ],

@@ -16,7 +16,10 @@ function errorFromBody(status: number, text: string): string {
   if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
     const detail = (parsed as Record<string, unknown>).detail;
     if (detail) {
-      return String(detail);
+      const upgrade = (parsed as Record<string, unknown>).upgrade === true;
+      return upgrade
+        ? `${String(detail)} Upgrade to Pro to unlock this export format: seedba.se/pricing`
+        : String(detail);
     }
     const keys = Object.keys(parsed as Record<string, unknown>);
     if (keys.length) {
