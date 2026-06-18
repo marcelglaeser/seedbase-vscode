@@ -21,8 +21,23 @@ function errorFromBody(status: number, text: string): string {
         ? `${String(detail)} Upgrade to Pro to unlock this export format: seedba.se/pricing`
         : String(detail);
     }
-    const keys = Object.keys(parsed as Record<string, unknown>);
+    const obj = parsed as Record<string, unknown>;
+    const keys = Object.keys(obj);
     if (keys.length) {
+      const lines: string[] = [];
+      for (const key of keys) {
+        const value = obj[key];
+        if (Array.isArray(value)) {
+          for (const msg of value) {
+            lines.push(`${key}: ${String(msg)}`);
+          }
+        } else if (typeof value === "string") {
+          lines.push(`${key}: ${value}`);
+        }
+      }
+      if (lines.length) {
+        return lines.join("\n");
+      }
       return `Request failed (${status}): ${JSON.stringify(parsed).slice(0, 300)}`;
     }
   }

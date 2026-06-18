@@ -16,7 +16,11 @@ More about the extension: [seedba.se/vscode](https://seedba.se/vscode).
 - **Load into Database / Reset & Reseed**: run a generation straight into your local database. **Reset & Reseed** truncates the project's tables first and reloads fresh data in one step (confirmation required).
 - **Workspace DB auto-detect**: the connection string is suggested automatically from `.env` / `.env.local` (`DATABASE_URL`), `docker-compose.yml` (postgres/mysql service) or `prisma/schema.prisma` — you only confirm or edit it.
 - **Preview Data**: open a generation as a read-only table in an editor tab (row limit configurable via `seedbase.previewRows`, default 100) — no leaving the editor.
-- **Create Project / Push Schema**: turn a workspace schema file (`.sql`, `.prisma`, Django `models.py`) into a new SeedBase project, or push schema changes to an existing project from the tree.
+- **Create Project / Push Schema**: turn a workspace schema file (`.sql`, `.prisma`, Django `models.py`) into a new SeedBase project, or push schema changes to an existing project from the tree. The database type is detected automatically, you pick which tables to send, and large SQL dumps are streamed (only the DDL is read).
+- **Insert Test Data at Caret**: drop FK-consistent sample rows into the open file, formatted for the file type (SQL `INSERT`s, PHP/Python arrays or JSON).
+- **Mock API**: serve a project's data as a live read-only REST API — open the built-in Swagger Explorer, copy the base URL, rebuild the data or disable it.
+- **Upload OpenAPI**: bring your own OpenAPI/Swagger file and SeedBase serves exactly your endpoints with FK-consistent, realistic data.
+- **Delete Generation**: remove a generation from the tree (with confirmation).
 - **Seed Test Data**: generate and load fresh data into your database in one command — handy before a test run.
 - **Open in Browser**: jump to the project's schema page on seedba.se.
 - **Status bar entry**: a **SeedBase** item in the status bar opens your projects when signed in, or starts the login when you're not.

@@ -2,7 +2,7 @@
   "name": "seedbase",
   "displayName": "SeedBase",
   "description": "Browse SeedBase projects, generate synthetic test data and pull SQL seeds directly into your workspace.",
-  "version": "0.2.4",
+  "version": "0.4.4",
   "publisher": "seedbase",
   "license": "MIT",
   "icon": "icon.png",
@@ -102,6 +102,30 @@
         "icon": "$(play)"
       },
       {
+        "command": "seedbase.enableMockApi",
+        "title": "Mock API…",
+        "category": "SeedBase",
+        "icon": "$(server-environment)"
+      },
+      {
+        "command": "seedbase.uploadContract",
+        "title": "Upload OpenAPI…",
+        "category": "SeedBase",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "seedbase.deleteGeneration",
+        "title": "Delete Generation",
+        "category": "SeedBase",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "seedbase.insertTestData",
+        "title": "Insert Test Data at Caret",
+        "category": "SeedBase",
+        "icon": "$(insert)"
+      },
+      {
         "command": "seedbase.pullSql",
         "title": "Pull Data into Workspace",
         "category": "SeedBase",
@@ -117,6 +141,12 @@
         "command": "seedbase.setDbConnection",
         "title": "Set Database Connection…",
         "category": "SeedBase"
+      },
+      {
+        "command": "seedbase.pushToDatabaseServer",
+        "title": "Push to Database (server)…",
+        "category": "SeedBase",
+        "icon": "$(cloud-upload)"
       },
       {
         "command": "seedbase.resetAndReseed",
@@ -158,9 +188,14 @@
     "menus": {
       "view/title": [
         {
+          "command": "seedbase.createProjectFromSchema",
+          "when": "view == seedbaseProjects && seedbase.loggedIn",
+          "group": "navigation@1"
+        },
+        {
           "command": "seedbase.refresh",
           "when": "view == seedbaseProjects",
-          "group": "navigation"
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -175,14 +210,34 @@
           "group": "seedbase@1"
         },
         {
-          "command": "seedbase.syncSchema",
+          "command": "seedbase.insertTestData",
           "when": "view == seedbaseProjects && viewItem == project",
           "group": "seedbase@2"
         },
         {
-          "command": "seedbase.openInBrowser",
+          "command": "seedbase.enableMockApi",
           "when": "view == seedbaseProjects && viewItem == project",
           "group": "seedbase@3"
+        },
+        {
+          "command": "seedbase.uploadContract",
+          "when": "view == seedbaseProjects && viewItem == project",
+          "group": "seedbase@4"
+        },
+        {
+          "command": "seedbase.pushToDatabaseServer",
+          "when": "view == seedbaseProjects && viewItem == project",
+          "group": "seedbase@4"
+        },
+        {
+          "command": "seedbase.syncSchema",
+          "when": "view == seedbaseProjects && viewItem == project",
+          "group": "seedbase@5"
+        },
+        {
+          "command": "seedbase.openInBrowser",
+          "when": "view == seedbaseProjects && viewItem == project",
+          "group": "seedbase@6"
         },
         {
           "command": "seedbase.pullSql",
@@ -213,6 +268,11 @@
           "command": "seedbase.previewData",
           "when": "view == seedbaseProjects && viewItem == generation",
           "group": "seedbase@4"
+        },
+        {
+          "command": "seedbase.deleteGeneration",
+          "when": "view == seedbaseProjects && viewItem == generation",
+          "group": "seedbase@5"
         }
       ],
       "explorer/context": [
@@ -223,6 +283,26 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "seedbase.insertTestData",
+          "when": "seedbase.loggedIn"
+        },
+        {
+          "command": "seedbase.enableMockApi",
+          "when": "seedbase.loggedIn"
+        },
+        {
+          "command": "seedbase.uploadContract",
+          "when": "seedbase.loggedIn"
+        },
+        {
+          "command": "seedbase.pushToDatabaseServer",
+          "when": "seedbase.loggedIn"
+        },
+        {
+          "command": "seedbase.deleteGeneration",
+          "when": "false"
+        },
         {
           "command": "seedbase.pullSql",
           "when": "false"

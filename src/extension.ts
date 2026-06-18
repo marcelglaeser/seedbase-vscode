@@ -1,4 +1,6 @@
 import * as vscode from "vscode";
+import * as fs from "fs";
+import * as readline from "readline";
 import { SeedbaseClient } from "@seedbase/client";
 import { initiateLogin, normalizeApiUrl, pollForToken, resolvePollUrl } from "./auth";
 import { GenerationItem, ProjectItem, SeedbaseTreeProvider } from "./tree";
@@ -187,6 +189,204 @@ async function pickSchemaFile(): Promise<vscode.Uri | undefined> {
   return picked?.uri;
 }
 
+const MAX_SCHEMA_CHARS = 4 * 1024 * 1024;
+const MAX_SQL_LINE_CHARS = 2_000_000;
+
+function detectDbType(content: string, sourceType: string): string {
+  const lower = content.toLowerCase();
+  if (sourceType === "model_code") {
+    const match = lower.match(/provider\s*=\s*["'](postgresql|postgres|mysql|sqlite|sqlserver|cockroachdb)["']/);
+    const provider = match?.[1];
+    if (provider === "mysql") {
+      return "mysql";
+    }
+    if (provider === "sqlite") {
+      return "sqlite";
+    }
+    return "postgresql";
+  }
+  if (lower.includes("`") || /\bauto_increment\b/.test(lower) || lower.includes("engine=")) {
+    return "mysql";
+  }
+  if (lower.includes("autoincrement") || /\bpragma\b/.test(lower)) {
+    return "sqlite";
+  }
+  return "postgresql";
+}
+
+function readSqlDdlStream(fsPath: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const out: string[] = [];
+    let total = 0;
+    let inCopy = false;
+    const stream = fs.createReadStream(fsPath, { encoding: "utf-8" });
+    const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+    rl.on("line", (line) => {
+      if (total >= MAX_SCHEMA_CHARS) {
+        rl.close();
+        return;
+      }
+      if (line.length > MAX_SQL_LINE_CHARS) {
+        return;
+      }
+      const trimmed = line.replace(/^\s+/, "");
+      const lower = trimmed.toLowerCase();
+      if (inCopy) {
+        if (trimmed === "\\.") {
+          inCopy = false;
+        }
+        return;
+      }
+      if (lower.startsWith("copy ") && lower.includes(" from stdin")) {
+        inCopy = true;
+        return;
+      }
+      if (
+        lower.startsWith("insert into") ||
+        lower.startsWith("lock tables") ||
+        lower.startsWith("unlock tables")
+      ) {
+        return;
+      }
+      out.push(line);
+      total += line.length + 1;
+    });
+    rl.on("close", () => resolve(out.join("\n")));
+    rl.on("error", reject);
+  });
+}
+
+async function readSchemaContent(fileUri: vscode.Uri): Promise<string> {
+  if (fileUri.scheme === "file" && fileUri.fsPath.toLowerCase().endsWith(".sql")) {
+    return readSqlDdlStream(fileUri.fsPath);
+  }
+  const bytes = await vscode.workspace.fs.readFile(fileUri);
+  const text = Buffer.from(bytes).toString("utf-8");
+  return text.length > MAX_SCHEMA_CHARS ? text.slice(0, MAX_SCHEMA_CHARS) : text;
+}
+
+interface TableSelection {
+  include?: string[];
+  total: number;
+}
+
+async function pickIncludeTables(
+  token: string,
+  apiUrl: string,
+  projectId: string,
+  content: string,
+  sourceType: string,
+): Promise<TableSelection | undefined> {
+  const detected = await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: "SeedBase: analyzing schema…" },
+    () =>
+      apiFetch(token, apiUrl, `/projects/${encodeURIComponent(projectId)}/import/detect/`, {
+        method: "POST",
+        body: JSON.stringify({ content, source_type: sourceType }),
+      }),
+  );
+  const tables: string[] = Array.isArray(detected?.summary?.tables)
+    ? detected.summary.tables.map((t: unknown) => String(t))
+    : [];
+  if (tables.length <= 1) {
+    return { include: undefined, total: tables.length };
+  }
+  const picks = await vscode.window.showQuickPick(
+    tables.map((name) => ({ label: name, picked: true })),
+    {
+      canPickMany: true,
+      placeHolder: `Select tables to send (${tables.length} detected, all selected by default)`,
+      title: "SeedBase: tables to send",
+    },
+  );
+  if (!picks) {
+    return undefined;
+  }
+  if (!picks.length) {
+    void vscode.window.showInformationMessage("SeedBase: no tables selected, nothing sent.");
+    return undefined;
+  }
+  const include = picks.map((p) => p.label);
+  return {
+    include: include.length === tables.length ? undefined : include,
+    total: tables.length,
+  };
+}
+
+async function pickGenerationBody(
+  token: string,
+  apiUrl: string,
+  projectId: string,
+): Promise<string | undefined> {
+  const res: any = await apiFetch(
+    token,
+    apiUrl,
+    `/generations/?dataset=${encodeURIComponent(projectId)}`,
+  );
+  const rows: any[] = (res?.results || res || []).filter((g: any) => g.status === "completed");
+  if (rows.length <= 1) {
+    return rows[0]?.id ? JSON.stringify({ generation_id: rows[0].id }) : "{}";
+  }
+  const picks = rows.map((g: any) => ({
+    label: String(g.name || String(g.id).slice(0, 8)),
+    description: [
+      g.total_rows ? `${g.total_rows} rows` : "",
+      g.created_at ? new Date(g.created_at).toLocaleString() : "",
+    ].filter(Boolean).join(" · "),
+    id: String(g.id),
+  }));
+  const chosen = await vscode.window.showQuickPick(picks, { placeHolder: "Serve which generation?" });
+  if (!chosen) {
+    return undefined;
+  }
+  return JSON.stringify({ generation_id: chosen.id });
+}
+
+async function showMockApiStatus(
+  token: string,
+  apiUrl: string,
+  path: string,
+  projectId: string,
+  status: any,
+): Promise<void> {
+  const baseUrl = String(status?.base_url || "");
+  const explorerUrl = String(status?.explorer_url || "");
+  const isSpec = status?.mode === "spec";
+  const message = baseUrl
+    ? `SeedBase: mock API live — ${baseUrl}`
+    : "SeedBase: mock API is active.";
+  const actions = isSpec
+    ? ["Open API Explorer", "Copy Base URL", "Disable"]
+    : ["Open API Explorer", "Copy Base URL", "Switch Generation", "Disable"];
+  const choice = await vscode.window.showInformationMessage(message, ...actions);
+  if (choice === "Open API Explorer") {
+    if (explorerUrl) {
+      await vscode.env.openExternal(vscode.Uri.parse(explorerUrl));
+    }
+  } else if (choice === "Copy Base URL") {
+    if (baseUrl) {
+      await vscode.env.clipboard.writeText(baseUrl);
+      void vscode.window.showInformationMessage("SeedBase: base URL copied to clipboard.");
+    }
+  } else if (choice === "Switch Generation") {
+    const body = await pickGenerationBody(token, apiUrl, projectId);
+    if (body === undefined) {
+      return;
+    }
+    await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: "SeedBase: updating mock API…" },
+      () => apiFetch(token, apiUrl, path, { method: "POST", body }),
+    );
+    void vscode.window.showInformationMessage("SeedBase: mock API now serves the selected generation.");
+  } else if (choice === "Disable") {
+    await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: "SeedBase: disabling mock API…" },
+      () => apiFetch(token, apiUrl, path, { method: "DELETE" }),
+    );
+    void vscode.window.showInformationMessage("SeedBase: mock API disabled.");
+  }
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   let loggedIn = false;
 
@@ -234,6 +434,23 @@ export function activate(context: vscode.ExtensionContext): void {
       throw new Error("Not logged in. Run 'SeedBase: Login' first.");
     }
     return token;
+  }
+
+  async function pickProjectId(item: ProjectItem | undefined, placeHolder: string): Promise<string | undefined> {
+    if (item instanceof ProjectItem) {
+      return String(item.project.id);
+    }
+    const client = await requireClient();
+    const projects = await client.listProjects();
+    if (!projects.length) {
+      void vscode.window.showInformationMessage("SeedBase: no projects found.");
+      return undefined;
+    }
+    const picked = await vscode.window.showQuickPick(
+      projects.map((p: any) => ({ label: String(p.name || p.id), description: String(p.id), id: String(p.id) })),
+      { placeHolder },
+    );
+    return picked?.id;
   }
 
   async function resolveConnection(): Promise<string | undefined> {
@@ -369,6 +586,170 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
 
+    vscode.commands.registerCommand("seedbase.enableMockApi", async (item?: ProjectItem) => {
+      try {
+        const token = await requireToken();
+        const apiUrl = getApiUrl();
+        const projectId = await pickProjectId(item, "Mock API for which project?");
+        if (!projectId) {
+          return;
+        }
+        const path = `/projects/${encodeURIComponent(projectId)}/mock-api/`;
+
+        let status = await vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title: "SeedBase: checking mock API…" },
+          () => apiFetch(token, apiUrl, path),
+        );
+
+        if (status?.active !== true) {
+          const body = await pickGenerationBody(token, apiUrl, projectId);
+          if (body === undefined) {
+            return;
+          }
+          status = await vscode.window.withProgress(
+            { location: vscode.ProgressLocation.Notification, title: "SeedBase: enabling mock API…" },
+            () => apiFetch(token, apiUrl, path, { method: "POST", body }),
+          );
+        }
+
+        await showMockApiStatus(token, apiUrl, path, projectId, status);
+      } catch (exc) {
+        void vscode.window.showErrorMessage(`SeedBase mock API failed: ${errorMessage(exc)}`);
+      }
+    }),
+
+    vscode.commands.registerCommand("seedbase.uploadContract", async (item?: ProjectItem) => {
+      try {
+        const token = await requireToken();
+        const apiUrl = getApiUrl();
+        const projectId = await pickProjectId(item, "Upload OpenAPI to which project?");
+        if (!projectId) {
+          return;
+        }
+
+        const found = await vscode.workspace.findFiles(
+          "**/*{openapi,swagger}*.{json,yaml,yml}",
+          "**/node_modules/**",
+          20,
+        );
+        if (!found.length) {
+          void vscode.window.showInformationMessage(
+            "SeedBase: no OpenAPI/Swagger file (*openapi* / *swagger* .json/.yaml/.yml) found in this workspace.",
+          );
+          return;
+        }
+        let fileUri = found[0];
+        if (found.length > 1) {
+          const picked = await vscode.window.showQuickPick(
+            found.map((uri) => ({ label: vscode.workspace.asRelativePath(uri), uri })),
+            { placeHolder: "Select the OpenAPI file to upload" },
+          );
+          if (!picked) {
+            return;
+          }
+          fileUri = picked.uri;
+        }
+
+        const bytes = await vscode.workspace.fs.readFile(fileUri);
+        let specText = Buffer.from(bytes).toString("utf-8");
+        if (specText.length > MAX_SCHEMA_CHARS) {
+          specText = specText.slice(0, MAX_SCHEMA_CHARS);
+        }
+
+        const res = await vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title: "SeedBase: uploading OpenAPI…" },
+          () =>
+            apiFetch(token, apiUrl, `/projects/${encodeURIComponent(projectId)}/mock-api/spec/`, {
+              method: "POST",
+              body: JSON.stringify({ spec_text: specText }),
+            }),
+        );
+
+        const explorerUrl = String(res?.explorer_url || "");
+        const resources = Array.isArray(res?.resources) ? res.resources.length : 0;
+        const choice = await vscode.window.showInformationMessage(
+          `SeedBase: OpenAPI live with ${resources} resource(s).`,
+          "Open API Explorer",
+        );
+        if (choice === "Open API Explorer" && explorerUrl) {
+          await vscode.env.openExternal(vscode.Uri.parse(explorerUrl));
+        }
+      } catch (exc) {
+        void vscode.window.showErrorMessage(`SeedBase upload OpenAPI failed: ${errorMessage(exc)}`);
+      }
+    }),
+
+    vscode.commands.registerCommand("seedbase.deleteGeneration", async (item?: GenerationItem) => {
+      try {
+        if (!(item instanceof GenerationItem)) {
+          void vscode.window.showInformationMessage(
+            "SeedBase: run this command from a generation in the SeedBase view.",
+          );
+          return;
+        }
+        const genId = String(item.generation.id);
+        const confirmed = await vscode.window.showWarningMessage(
+          `Delete generation ${genId.slice(0, 8)}? This cannot be undone.`,
+          { modal: true },
+          "Delete",
+        );
+        if (confirmed !== "Delete") {
+          return;
+        }
+        const token = await requireToken();
+        const apiUrl = getApiUrl();
+        await vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title: "SeedBase: deleting generation…" },
+          () => apiFetch(token, apiUrl, `/generations/${encodeURIComponent(genId)}/`, { method: "DELETE" }),
+        );
+        tree.refresh();
+        void vscode.window.showInformationMessage(`SeedBase: generation ${genId.slice(0, 8)} deleted.`);
+      } catch (exc) {
+        void vscode.window.showErrorMessage(`SeedBase delete failed: ${errorMessage(exc)}`);
+      }
+    }),
+
+    vscode.commands.registerCommand("seedbase.insertTestData", async (item?: ProjectItem) => {
+      try {
+        const editor = vscode.window.activeTextEditor;
+        if (!editor) {
+          void vscode.window.showInformationMessage("SeedBase: open a file and place the caret where the data should go.");
+          return;
+        }
+        const token = await requireToken();
+        const apiUrl = getApiUrl();
+        const projectId = await pickProjectId(item, "Insert test data from which project?");
+        if (!projectId) {
+          return;
+        }
+        const res = await vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title: "SeedBase: fetching sample data…" },
+          () => apiFetch(token, apiUrl, `/projects/${encodeURIComponent(projectId)}/sample/?rows=5`),
+        );
+        const data = (res && res.data) || {};
+        const tables: string[] = Object.keys(data);
+        if (!tables.length) {
+          void vscode.window.showWarningMessage("SeedBase: no sample data (is the schema empty?).");
+          return;
+        }
+        let table = tables[0];
+        if (tables.length > 1) {
+          const picked = await vscode.window.showQuickPick(tables, { placeHolder: "Insert test data for which table?" });
+          if (!picked) {
+            return;
+          }
+          table = picked;
+        }
+        const ext = (editor.document.fileName.split(".").pop() || "json").toLowerCase();
+        const rows = Array.isArray(data[table]) ? data[table] : [];
+        const text = formatSampleRows(table, rows, ext);
+        await editor.edit((b) => b.insert(editor.selection.active, text));
+        void vscode.window.showInformationMessage(`SeedBase: inserted ${rows.length} '${table}' row(s).`);
+      } catch (exc) {
+        void vscode.window.showErrorMessage(`SeedBase insert failed: ${errorMessage(exc)}`);
+      }
+    }),
+
     vscode.commands.registerCommand("seedbase.pullSql", async (item?: GenerationItem) => {
       try {
         if (!(item instanceof GenerationItem)) {
@@ -440,6 +821,82 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       await context.secrets.store(DB_CONNECTION_KEY, conn.trim());
       void vscode.window.showInformationMessage("SeedBase: database connection saved.");
+    }),
+
+    vscode.commands.registerCommand("seedbase.pushToDatabaseServer", async (item?: ProjectItem) => {
+      try {
+        const token = await requireToken();
+        const apiUrl = getApiUrl();
+        const projectId = await pickProjectId(item, "Push to database for which project?");
+        if (!projectId) {
+          return;
+        }
+        const connRes: any = await apiFetch(token, apiUrl, "/db-connections/");
+        const conns: any[] = ((connRes?.results || connRes || []) as any[]).filter(
+          (c) => String(c.project) === String(projectId),
+        );
+        if (!conns.length) {
+          const open = await vscode.window.showInformationMessage(
+            "SeedBase: no database connection for this project yet. Connections are managed in the browser. Open it now?",
+            "Open in Browser",
+          );
+          if (open === "Open in Browser") {
+            await vscode.env.openExternal(
+              vscode.Uri.parse(`${webBaseUrl()}/datasets/${encodeURIComponent(projectId)}/data?tab=export&sub=db`),
+            );
+          }
+          return;
+        }
+        const connPick = await vscode.window.showQuickPick(
+          conns.map((c) => ({ label: String(c.name || c.id), description: String(c.db_type || ""), id: String(c.id) })),
+          { placeHolder: "Select a database connection" },
+        );
+        if (!connPick) {
+          return;
+        }
+        const strategyPick = await vscode.window.showQuickPick(
+          [
+            { label: "Drop & recreate (replace everything)", strategy: "drop_recreate" },
+            { label: "Truncate first, then insert", strategy: "truncate" },
+            { label: "Append (insert only)", strategy: "append" },
+          ],
+          { placeHolder: "Load strategy" },
+        );
+        if (!strategyPick) {
+          return;
+        }
+        await vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title: `SeedBase: loading data into '${connPick.label}'…` },
+          async () => {
+            const res: any = await apiFetch(token, apiUrl, `/db-connections/${encodeURIComponent(connPick.id)}/push/`, {
+              method: "POST",
+              body: JSON.stringify({ strategy: strategyPick.strategy, options: { insert_data: true } }),
+            });
+            const jobId = String(res?.job_id || "");
+            if (!jobId) {
+              throw new Error("Push did not return a job id.");
+            }
+            const deadline = Date.now() + 5 * 60 * 1000;
+            for (;;) {
+              await new Promise((resolve) => setTimeout(resolve, 2000));
+              const job: any = await apiFetch(token, apiUrl, `/push-jobs/${encodeURIComponent(jobId)}/`);
+              const jobStatus = String(job?.status || "");
+              if (jobStatus === "completed") {
+                return;
+              }
+              if (jobStatus === "failed" || jobStatus === "cancelled") {
+                throw new Error(String(job?.error_message || `Push ${jobStatus}`));
+              }
+              if (Date.now() > deadline) {
+                throw new Error("Push timed out.");
+              }
+            }
+          },
+        );
+        void vscode.window.showInformationMessage(`SeedBase: data loaded into '${connPick.label}'.`);
+      } catch (exc) {
+        void vscode.window.showErrorMessage(`SeedBase push to database failed: ${errorMessage(exc)}`);
+      }
     }),
 
     vscode.commands.registerCommand("seedbase.runInDatabase", async (item?: GenerationItem) => {
@@ -653,7 +1110,7 @@ export function activate(context: vscode.ExtensionContext): void {
           );
           return;
         }
-        const content = Buffer.from(await vscode.workspace.fs.readFile(fileUri)).toString("utf-8");
+        const content = await readSchemaContent(fileUri);
 
         const defaultName =
           vscode.workspace.workspaceFolders?.[0]?.name ||
@@ -668,17 +1125,7 @@ export function activate(context: vscode.ExtensionContext): void {
           return;
         }
 
-        const dbPick = await vscode.window.showQuickPick(
-          [
-            { label: "PostgreSQL", db_type: "postgresql" },
-            { label: "MySQL", db_type: "mysql" },
-            { label: "SQLite", db_type: "sqlite" },
-          ],
-          { placeHolder: "Select database type" },
-        );
-        if (!dbPick) {
-          return;
-        }
+        const dbType = detectDbType(content, sourceType);
 
         const apiUrl = getApiUrl();
         const project = await vscode.window.withProgress(
@@ -689,18 +1136,38 @@ export function activate(context: vscode.ExtensionContext): void {
           async () => {
             const created = await apiFetch(token, apiUrl, "/projects/", {
               method: "POST",
-              body: JSON.stringify({ name: name.trim(), db_type: dbPick.db_type }),
+              body: JSON.stringify({ name: name.trim(), db_type: dbType }),
             });
             const projectId = String(created?.id || "");
             if (!projectId) {
               throw new Error("Project creation did not return an id.");
             }
-            await apiFetch(token, apiUrl, `/projects/${encodeURIComponent(projectId)}/import/`, {
-              method: "POST",
-              body: JSON.stringify({ content, source_type: sourceType }),
-            });
             return { id: projectId };
           },
+        );
+
+        const selection = await pickIncludeTables(token, apiUrl, project.id, content, sourceType);
+        if (!selection) {
+          tree.refresh();
+          void vscode.window.showInformationMessage(
+            `SeedBase: empty project '${name.trim()}' created — no schema imported.`,
+          );
+          return;
+        }
+        const importBody: Record<string, unknown> = { content, source_type: sourceType };
+        if (selection.include) {
+          importBody.include_tables = selection.include;
+        }
+        await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: `SeedBase: importing schema into '${name.trim()}'…`,
+          },
+          () =>
+            apiFetch(token, apiUrl, `/projects/${encodeURIComponent(project.id)}/import/`, {
+              method: "POST",
+              body: JSON.stringify(importBody),
+            }),
         );
 
         tree.refresh();
@@ -734,28 +1201,19 @@ export function activate(context: vscode.ExtensionContext): void {
         if (!sourceType) {
           return;
         }
-        const content = Buffer.from(await vscode.workspace.fs.readFile(fileUri)).toString("utf-8");
+        const content = await readSchemaContent(fileUri);
         const projectId = String(item.project.id);
         const projectName = String(item.project.name || projectId);
         const apiUrl = getApiUrl();
 
-        const detected = await vscode.window.withProgress(
-          {
-            location: vscode.ProgressLocation.Notification,
-            title: "SeedBase: analyzing schema…",
-          },
-          () =>
-            apiFetch(token, apiUrl, `/projects/${encodeURIComponent(projectId)}/import/detect/`, {
-              method: "POST",
-              body: JSON.stringify({ content, source_type: sourceType }),
-            }),
-        );
+        const selection = await pickIncludeTables(token, apiUrl, projectId, content, sourceType);
+        if (!selection) {
+          return;
+        }
 
-        const tableCount = Array.isArray(detected?.tables) ? detected.tables.length : null;
+        const sendingCount = selection.include ? selection.include.length : selection.total;
         const apply = await vscode.window.showInformationMessage(
-          tableCount !== null
-            ? `Detected ${tableCount} table(s) — apply to project '${projectName}'?`
-            : `Apply detected schema to project '${projectName}'?`,
+          `Send ${sendingCount} of ${selection.total} table(s) to project '${projectName}'? This replaces its current schema.`,
           { modal: true },
           "Apply",
         );
@@ -763,7 +1221,11 @@ export function activate(context: vscode.ExtensionContext): void {
           return;
         }
 
-        await vscode.window.withProgress(
+        const body: Record<string, unknown> = { content, source_type: sourceType };
+        if (selection.include) {
+          body.include_tables = selection.include;
+        }
+        const result = await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
             title: `SeedBase: updating '${projectName}'…`,
@@ -771,12 +1233,16 @@ export function activate(context: vscode.ExtensionContext): void {
           () =>
             apiFetch(token, apiUrl, `/projects/${encodeURIComponent(projectId)}/import/`, {
               method: "POST",
-              body: JSON.stringify({ content, source_type: sourceType }),
+              body: JSON.stringify(body),
             }),
         );
 
         tree.refresh();
-        void vscode.window.showInformationMessage(`SeedBase: schema pushed to '${projectName}'.`);
+        const warnings = Array.isArray(result?.warnings) ? result.warnings.length : 0;
+        const suffix = warnings > 0 ? ` (${warnings} warning(s) — review the schema in the browser)` : "";
+        void vscode.window.showInformationMessage(
+          `SeedBase: ${sendingCount} table(s) pushed to '${projectName}'.${suffix}`,
+        );
       } catch (exc) {
         void vscode.window.showErrorMessage(`SeedBase sync failed: ${errorMessage(exc)}`);
       }
@@ -974,6 +1440,56 @@ function renderPreviewHtml(
   </table>
 </body>
 </html>`;
+}
+
+function sampleColumns(rows: any[]): string[] {
+  const cols = new Set<string>();
+  for (const r of rows) {
+    for (const k of Object.keys(r || {})) {
+      cols.add(k);
+    }
+  }
+  return [...cols];
+}
+
+function sqlLit(v: any): string {
+  if (v === null || v === undefined) return "NULL";
+  if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+  if (typeof v === "number") return String(v);
+  return "'" + String(v).replace(/'/g, "''") + "'";
+}
+
+function phpLit(v: any): string {
+  if (v === null || v === undefined) return "null";
+  if (typeof v === "boolean") return v ? "true" : "false";
+  if (typeof v === "number") return String(v);
+  return "'" + String(v).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
+}
+
+function pyLit(v: any): string {
+  if (v === null || v === undefined) return "None";
+  if (typeof v === "boolean") return v ? "True" : "False";
+  if (typeof v === "number") return String(v);
+  return '"' + String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+}
+
+function formatSampleRows(table: string, rows: any[], ext: string): string {
+  const cols = sampleColumns(rows);
+  if (ext === "sql") {
+    const colSql = cols.map((c) => "`" + c + "`").join(", ");
+    const vals = rows.map((r) => "  (" + cols.map((c) => sqlLit(r[c])).join(", ") + ")").join(",\n");
+    return `INSERT INTO \`${table}\` (${colSql}) VALUES\n${vals};\n`;
+  }
+  if (ext === "php") {
+    const items = rows.map((r) => "    [" + cols.map((c) => `'${c}' => ` + phpLit(r[c])).join(", ") + "]").join(",\n");
+    return `[\n${items},\n]\n`;
+  }
+  if (ext === "py") {
+    const items = rows.map((r) => "    {" + cols.map((c) => `"${c}": ` + pyLit(r[c])).join(", ") + "}").join(",\n");
+    return `[\n${items},\n]\n`;
+  }
+  const items = rows.map((r) => "  {" + cols.map((c) => `"${c}": ` + JSON.stringify(r[c] ?? null)).join(", ") + "}").join(",\n");
+  return `[\n${items}\n]\n`;
 }
 
 export function deactivate(): void {}
