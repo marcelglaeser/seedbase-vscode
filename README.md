@@ -1,12 +1,18 @@
-# SeedBase for Visual Studio Code
+# SeedBase: Synthetic Test Data Generator
 
-Browse your [SeedBase](https://seedba.se) projects, kick off data generations and pull SQL seed files straight into your workspace — without leaving the editor.
+Generate realistic, foreign-key-consistent test data from your database schema, right inside VS Code (and Cursor, VSCodium, Windsurf). Point it at a SQL dump, Django `models.py`, a Prisma schema, or a live Postgres/MySQL connection, and get a full dataset where every foreign key resolves and the data actually looks real, not "Premium Widget 1" and lorem ipsum.
+
+![Realistic, foreign-key-consistent test data generated from a schema](https://seedba.se/seedbase-data-preview.png)
+
+Want to see the output first? Try the login-free sandbox in your browser: [seedba.se/playground](https://seedba.se/playground).
 
 ## Getting started
 
-Create a **free** account at [seedba.se/register](https://seedba.se/register) — no credit card required. Then run **SeedBase: Login** from the Command Palette (or click *Login* in the SeedBase view) to authorize in your browser. The free tier is enough to generate full, foreign-key-consistent datasets for your schema.
+1. Create a **free** account at [seedba.se/register](https://seedba.se/register), no credit card.
+2. Run **SeedBase: Login** from the Command Palette (or click *Login* in the SeedBase view) and authorize in your browser.
+3. Push a schema file or open a project, hit **Generate Data**, and pull it straight into your workspace or local database.
 
-More about the extension: [seedba.se/vscode](https://seedba.se/vscode).
+The free tier generates full, foreign-key-consistent datasets for your schema. More about the extension: [seedba.se/vscode](https://seedba.se/vscode).
 
 ## Features
 

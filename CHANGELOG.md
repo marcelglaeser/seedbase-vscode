@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- Marketplace listing: clearer title, value-first description, "Testing" category and expanded keywords for discoverability. README now leads with what you get (realistic, FK-consistent data) and a 3-step quick start, and links the login-free sandbox.
+
 ## 0.4.4
 
 - Push to Database (server): trigger a server-side push to your target database straight from the extension, matching the JetBrains plugin.
