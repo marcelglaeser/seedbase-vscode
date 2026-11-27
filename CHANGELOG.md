@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.6
+
+- Create Project from Schema: if the schema import fails or you cancel the table selection, the freshly created empty project is removed again. Before, it stayed behind and took the only project slot on the Free plan.
+- Plan-limit errors (for example "Project limit reached") now include a pointer to the pricing page instead of a bare message.
+
 ## 0.4.5
 
 - Marketplace listing: clearer title, value-first description, "Testing" category and expanded keywords for discoverability. README now leads with what you get (realistic, FK-consistent data) and a 3-step quick start, and links the login-free sandbox.

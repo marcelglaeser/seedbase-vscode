@@ -11,7 +11,7 @@ const TOKEN_KEY = "seedbase.token";
 const DB_CONNECTION_KEY = "seedbase.dbConnection";
 const LOGIN_TIMEOUT_MS = 300_000;
 
-const DEFAULT_API_URL = "https://seedba.se/api/v1";
+const DEFAULT_API_URL = "https://seedbase.dev/api/v1";
 
 interface DbCommandPlan {
   command: (filePath: string) => string;
@@ -1146,29 +1146,39 @@ export function activate(context: vscode.ExtensionContext): void {
           },
         );
 
-        const selection = await pickIncludeTables(token, apiUrl, project.id, content, sourceType);
-        if (!selection) {
-          tree.refresh();
-          void vscode.window.showInformationMessage(
-            `SeedBase: empty project '${name.trim()}' created — no schema imported.`,
+        // Ohne erfolgreichen Import bleibt sonst eine leere Projekt-Huelle
+        // zurueck, die im Free-Plan den einzigen Projekt-Slot belegt.
+        let imported = false;
+        try {
+          const selection = await pickIncludeTables(token, apiUrl, project.id, content, sourceType);
+          if (!selection) {
+            void vscode.window.showInformationMessage("SeedBase: import cancelled, no project created.");
+            return;
+          }
+          const importBody: Record<string, unknown> = { content, source_type: sourceType };
+          if (selection.include) {
+            importBody.include_tables = selection.include;
+          }
+          await vscode.window.withProgress(
+            {
+              location: vscode.ProgressLocation.Notification,
+              title: `SeedBase: importing schema into '${name.trim()}'…`,
+            },
+            () =>
+              apiFetch(token, apiUrl, `/projects/${encodeURIComponent(project.id)}/import/`, {
+                method: "POST",
+                body: JSON.stringify(importBody),
+              }),
           );
-          return;
+          imported = true;
+        } finally {
+          if (!imported) {
+            await apiFetch(token, apiUrl, `/datasets/${encodeURIComponent(project.id)}/`, {
+              method: "DELETE",
+            }).catch(() => undefined);
+            tree.refresh();
+          }
         }
-        const importBody: Record<string, unknown> = { content, source_type: sourceType };
-        if (selection.include) {
-          importBody.include_tables = selection.include;
-        }
-        await vscode.window.withProgress(
-          {
-            location: vscode.ProgressLocation.Notification,
-            title: `SeedBase: importing schema into '${name.trim()}'…`,
-          },
-          () =>
-            apiFetch(token, apiUrl, `/projects/${encodeURIComponent(project.id)}/import/`, {
-              method: "POST",
-              body: JSON.stringify(importBody),
-            }),
-        );
 
         tree.refresh();
         const choice = await vscode.window.showInformationMessage(

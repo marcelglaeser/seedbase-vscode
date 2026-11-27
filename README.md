@@ -2,17 +2,17 @@
 
 Generate realistic, foreign-key-consistent test data from your database schema, right inside VS Code (and Cursor, VSCodium, Windsurf). Point it at a SQL dump, Django `models.py`, a Prisma schema, or a live Postgres/MySQL connection, and get a full dataset where every foreign key resolves and the data actually looks real, not "Premium Widget 1" and lorem ipsum.
 
-![Realistic, foreign-key-consistent test data generated from a schema](https://seedba.se/seedbase-data-preview.png)
+![Realistic, foreign-key-consistent test data generated from a schema](https://seedbase.dev/seedbase-data-preview.png)
 
-Want to see the output first? Try the login-free sandbox in your browser: [seedba.se/playground](https://seedba.se/playground).
+Want to see the output first? Try the login-free sandbox in your browser: [seedbase.dev/playground](https://seedbase.dev/playground).
 
 ## Getting started
 
-1. Create a **free** account at [seedba.se/register](https://seedba.se/register), no credit card.
+1. Create a **free** account at [seedbase.dev/register](https://seedbase.dev/register), no credit card.
 2. Run **SeedBase: Login** from the Command Palette (or click *Login* in the SeedBase view) and authorize in your browser.
 3. Push a schema file or open a project, hit **Generate Data**, and pull it straight into your workspace or local database.
 
-The free tier generates full, foreign-key-consistent datasets for your schema. More about the extension: [seedba.se/vscode](https://seedba.se/vscode).
+The free tier generates full, foreign-key-consistent datasets for your schema. More about the extension: [seedbase.dev/vscode](https://seedbase.dev/vscode).
 
 ## Features
 
@@ -28,13 +28,13 @@ The free tier generates full, foreign-key-consistent datasets for your schema. M
 - **Upload OpenAPI**: bring your own OpenAPI/Swagger file and SeedBase serves exactly your endpoints with FK-consistent, realistic data.
 - **Delete Generation**: remove a generation from the tree (with confirmation).
 - **Seed Test Data**: generate and load fresh data into your database in one command — handy before a test run.
-- **Open in Browser**: jump to the project's schema page on seedba.se.
+- **Open in Browser**: jump to the project's schema page on seedbase.dev.
 - **Status bar entry**: a **SeedBase** item in the status bar opens your projects when signed in, or starts the login when you're not.
 
 ## Installation
 
 - **Cursor, VSCodium, Gitpod, Windsurf** and other Open VSX editors: search **"SeedBase"** in the Extensions panel, or run `cursor --install-extension seedbase.seedbase`. Also available at [open-vsx.org/extension/seedbase/seedbase](https://open-vsx.org/extension/seedbase/seedbase).
-- **Plain VS Code** (Microsoft build): download the `.vsix` from [seedba.se/seedbase-vscode.vsix](https://seedba.se/seedbase-vscode.vsix), then *Extensions panel → ⋯ → Install from VSIX…* (or `code --install-extension seedbase-vscode.vsix`).
+- **Plain VS Code** (Microsoft build): download the `.vsix` from [seedbase.dev/seedbase-vscode.vsix](https://seedbase.dev/seedbase-vscode.vsix), then *Extensions panel → ⋯ → Install from VSIX…* (or `code --install-extension seedbase-vscode.vsix`).
 
 ## Getting started
 
@@ -61,7 +61,7 @@ Use `SeedBase: Logout` to remove the stored token.
 | `SeedBase: Create SeedBase Project from Schema…` | Create a project from a `.sql` / `.prisma` / `models.py` file |
 | `SeedBase: Push Schema Changes to SeedBase…` | Update an existing project from a schema file (tree item) |
 | `SeedBase: Seed Test Data (generate + load)` | Generate and load fresh data in one step |
-| `SeedBase: Open in Browser` | Open the project on seedba.se (tree item) |
+| `SeedBase: Open in Browser` | Open the project on seedbase.dev (tree item) |
 
 ### Seeding before a test run
 
@@ -73,7 +73,7 @@ the Command Palette before launching your test suite.
 
 ## Configuration
 
-The extension talks to `https://seedba.se` and stores your auth token in VS Code's
+The extension talks to `https://seedbase.dev` and stores your auth token in VS Code's
 SecretStorage. There is no API-URL setting (a workspace `settings.json` from a cloned
 repo could otherwise silently redirect your token). For local development against a
 self-hosted instance, set the `SEEDBASE_API_URL` environment variable before launching
@@ -81,7 +81,7 @@ VS Code — an explicit, per-shell override that cannot be injected by a reposit
 
 ## About SeedBase
 
-SeedBase generates realistic, privacy-safe synthetic test data from your schema. Learn more at [seedba.se](https://seedba.se).
+SeedBase generates realistic, privacy-safe synthetic test data from your schema. Learn more at [seedbase.dev](https://seedbase.dev).
 
 ## License
 

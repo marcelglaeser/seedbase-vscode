@@ -2,7 +2,7 @@
   "name": "seedbase",
   "displayName": "SeedBase: Synthetic Test Data Generator",
   "description": "Generate realistic, foreign-key-consistent test data from your schema (SQL, Django, Prisma) or a live database, right in the editor. Free tier, no card.",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "publisher": "seedbase",
   "license": "MIT",
   "icon": "icon.png",
@@ -10,7 +10,7 @@
     "type": "git",
     "url": "https://github.com/marcelglaeser/seedbase-vscode"
   },
-  "homepage": "https://seedba.se/vscode",
+  "homepage": "https://seedbase.dev/vscode",
   "bugs": {
     "url": "https://github.com/marcelglaeser/seedbase-vscode/issues"
   },
@@ -94,7 +94,7 @@
     "viewsWelcome": [
       {
         "view": "seedbaseProjects",
-        "contents": "Sign in to SeedBase to browse your projects and generate test data.\n\nNew here? Create a free account (no credit card) — the free tier generates full, foreign-key-consistent datasets.\n[Create free account](https://seedba.se/register)\n[Login to SeedBase](command:seedbase.login)",
+        "contents": "Sign in to SeedBase to browse your projects and generate test data.\n\nNew here? Create a free account (no credit card) — the free tier generates full, foreign-key-consistent datasets.\n[Create free account](https://seedbase.dev/register)\n[Login to SeedBase](command:seedbase.login)",
         "when": "!seedbase.loggedIn"
       }
     ],

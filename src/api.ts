@@ -17,9 +17,13 @@ function errorFromBody(status: number, text: string): string {
     const detail = (parsed as Record<string, unknown>).detail;
     if (detail) {
       const upgrade = (parsed as Record<string, unknown>).upgrade === true;
-      return upgrade
-        ? `${String(detail)} Upgrade to Pro to unlock this export format: seedba.se/pricing`
-        : String(detail);
+      if (upgrade) {
+        return `${String(detail)} Upgrade to Pro to unlock this export format: seedbase.dev/pricing`;
+      }
+      if (status === 403 && /limit/i.test(String(detail))) {
+        return `${String(detail)} Pro raises this limit: seedbase.dev/pricing`;
+      }
+      return String(detail);
     }
     const obj = parsed as Record<string, unknown>;
     const keys = Object.keys(obj);
